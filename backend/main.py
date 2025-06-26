@@ -36,13 +36,12 @@ class ComponentWithFailureModes(BaseModel):
 
 # Database configuration - hardcoded as requested
 DB_CONFIG = {
-    "host": "localhost",
-    "database": "fmea_too_db",
-    "user": "postgres",
-    "password": "password",
-    "port": "5432"
+    'host': 'postgres.railway.internal',
+    'port': 5432,
+    'database': 'railway',
+    'user': 'postgres',
+    'password': 'fLQdsNJubSHoQYLqwioeRJbVPkckdouU'
 }
-
 # Create connection pool
 connection_pool = psycopg2.pool.SimpleConnectionPool(
     1, 20,
