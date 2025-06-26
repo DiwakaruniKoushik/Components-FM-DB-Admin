@@ -35,22 +35,38 @@ class ComponentWithFailureModes(BaseModel):
     description: Optional[str] = None
     failure_modes: List[FailureModeResponse]
 
-# Database configuration - hardcoded as requested
+# Database configuration - use environment variables first, fallback to hardcoded
 DB_CONFIG = {
-    'host': 'postgres.railway.internal',
-    'port': 5432,
-    'database': 'railway',
-    'user': 'postgres',
-    'password': 'fLQdsNJubSHoQYLqwioeRJbVPkckdouU'
+    'host': os.environ.get('PGHOST', 'postgres.railway.internal'),
+    'port': int(os.environ.get('PGPORT', 5432)),
+    'database': os.environ.get('PGDATABASE', 'railway'),
+    'user': os.environ.get('PGUSER', 'postgres'),
+    'password': os.environ.get('PGPASSWORD', 'fLQdsNJubSHoQYLqwioeRJbVPkckdouU')
 }
-# Create connection pool
-connection_pool = psycopg2.pool.SimpleConnectionPool(
-    1, 20,
-    **DB_CONFIG
-)
+
+# Initialize connection pool as None
+connection_pool = None
+
+def initialize_db_pool():
+    global connection_pool
+    try:
+        connection_pool = psycopg2.pool.SimpleConnectionPool(
+            1, 20,
+            **DB_CONFIG
+        )
+        print("Database connection pool initialized successfully")
+    except Exception as e:
+        print(f"Failed to initialize database connection pool: {e}")
+        connection_pool = None
 
 @contextmanager
 def get_db_connection():
+    if connection_pool is None:
+        initialize_db_pool()
+    
+    if connection_pool is None:
+        raise HTTPException(status_code=500, detail="Database connection pool not available")
+    
     connection = connection_pool.getconn()
     try:
         yield connection
@@ -82,6 +98,11 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Initialize database pool on startup
+@app.on_event("startup")
+async def startup_event():
+    initialize_db_pool()
 
 # Component Types endpoints
 @app.get("/api/component-types", response_model=List[ComponentTypeResponse])
@@ -201,6 +222,11 @@ async def health_check():
             return {"status": "healthy", "database": "connected"}
     except Exception as e:
         return {"status": "unhealthy", "error": str(e)}
+
+# Root endpoint
+@app.get("/")
+async def root():
+    return {"message": "FMEA Tool API is running", "docs": "/docs"}
 
 if __name__ == "__main__":
     import uvicorn
