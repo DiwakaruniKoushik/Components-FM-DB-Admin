@@ -37,11 +37,11 @@ class ComponentWithFailureModes(BaseModel):
 
 # Database configuration - use environment variables first, fallback to hardcoded
 DB_CONFIG = {
-    'host': os.environ.get('DB_HOST', os.environ.get('PGHOST', 'postgres.railway.internal')),
-    'port': int(os.environ.get('DB_PORT', os.environ.get('PGPORT', 5432))),
-    'database': os.environ.get('DB_NAME', os.environ.get('PGDATABASE', 'railway')),
-    'user': os.environ.get('DB_USER', os.environ.get('PGUSER', 'postgres')),
-    'password': os.environ.get('DB_PASSWORD', os.environ.get('POSTGRES_PASSWORD', os.environ.get('PGPASSWORD', 'fLQdsNJubSHoQYLqwioeRJbVPkckdouU')))
+    'host': os.environ.get('PGHOST', 'localhost'),
+    'port': int(os.environ.get('PGPORT', 5432)),
+    'database': os.environ.get('PGDATABASE', 'railway'),
+    'user': os.environ.get('PGUSER', 'postgres'),
+    'password': os.environ.get('PGPASSWORD', '')
 }
 
 # Initialize connection pool as None
@@ -93,7 +93,11 @@ app = FastAPI(title="FMEA Tool API", version="1.0.0")
 # CORS middleware
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # React dev server
+    allow_origins=[
+        "http://localhost:3000",  # Local development
+        "http://localhost:5173",  # Vite dev server
+        "https://components-fm-db-admin.vercel.app/",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
