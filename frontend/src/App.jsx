@@ -3,6 +3,8 @@ import './App.css';
 
 const API_BASE_URL = 'https://strong-perception-production-2d26.up.railway.app/api';
 
+// const API_BASE_URL = 'http://localhost:8000/api'; // Change this to your actual API base URL
+
 // Modal components moved outside to prevent recreation
 const ComponentTypeModal = React.memo(({ 
   editingComponent, 
@@ -129,6 +131,59 @@ const FailureModeModal = React.memo(({
   );
 });
 
+const CauseModal = React.memo(({ 
+  editingCause, 
+  failureModeName, 
+  causeText, 
+  onCauseTextChange, 
+  onClose, 
+  onSave 
+}) => {
+  const causeInputRef = useRef(null);
+  
+  // Focus the cause input when modal opens
+  useEffect(() => {
+    if (causeInputRef.current) {
+      causeInputRef.current.focus();
+    }
+  }, []);
+
+  return (
+    <div className="modal-overlay">
+      <div className="modal">
+        <div className="modal-header">
+          <h3>
+            {editingCause ? 'Edit Cause' : `Add Cause to ${failureModeName}`}
+          </h3>
+          <button onClick={onClose} className="close-btn">×</button>
+        </div>
+        <div className="modal-body">
+          <div className="form-group">
+            <label>Cause *</label>
+            <textarea
+              ref={causeInputRef}
+              value={causeText}
+              onChange={onCauseTextChange}
+              placeholder="Enter the cause of this failure mode"
+              rows="4"
+            />
+          </div>
+        </div>
+        <div className="modal-footer">
+          <button onClick={onClose} className="btn btn-cancel">Cancel</button>
+          <button
+            onClick={onSave}
+            disabled={!causeText.trim()}
+            className="btn btn-warning"
+          >
+            {editingCause ? 'Update Cause' : 'Add Cause'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+});
+
 function App() {
   const [data, setData] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -144,6 +199,14 @@ function App() {
   const [componentDescription, setComponentDescription] = useState('');
   const [failureModeName, setFailureModeName] = useState('');
   const [failureModeDescription, setFailureModeDescription] = useState('');
+
+  // Cause management states
+  const [showCauseModal, setShowCauseModal] = useState(false);
+  const [editingCause, setEditingCause] = useState(null);
+  const [selectedFailureModeId, setSelectedFailureModeId] = useState(null);
+  const [selectedFailureModeName, setSelectedFailureModeName] = useState('');
+  const [causeText, setCauseText] = useState('');
+  const [expandedFailureModes, setExpandedFailureModes] = useState(new Set());
 
   // Fetch dashboard data
   const fetchData = useCallback(async () => {
@@ -168,13 +231,18 @@ function App() {
     setComponentDescription('');
     setFailureModeName('');
     setFailureModeDescription('');
+    setCauseText('');
     setEditingComponent(null);
     setEditingFailureMode(null);
+    setEditingCause(null);
+    setSelectedFailureModeId(null);
+    setSelectedFailureModeName('');
   }, []);
 
   const closeModals = useCallback(() => {
     setShowComponentModal(false);
     setShowFailureModeModal(false);
+    setShowCauseModal(false);
     resetForms();
   }, [resetForms]);
 
@@ -193,6 +261,10 @@ function App() {
 
   const handleFailureModeDescriptionChange = useCallback((e) => {
     setFailureModeDescription(e.target.value);
+  }, []);
+
+  const handleCauseTextChange = useCallback((e) => {
+    setCauseText(e.target.value);
   }, []);
 
   // Component CRUD operations
@@ -352,6 +424,98 @@ function App() {
     setShowComponentModal(true);
   }, []);
 
+  // Cause CRUD operations
+  const handleAddCause = useCallback(async () => {
+    if (!causeText.trim() || !selectedFailureModeId) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/causes`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          failure_mode_id: selectedFailureModeId,
+          cause: causeText.trim(),
+        }),
+      });
+
+      if (response.ok) {
+        await fetchData();
+        closeModals();
+      }
+    } catch (error) {
+      console.error('Error adding cause:', error);
+    }
+  }, [causeText, selectedFailureModeId, fetchData, closeModals]);
+
+  const handleEditCause = useCallback((cause, failureModeName) => {
+    setEditingCause(cause);
+    setSelectedFailureModeId(cause.failure_mode_id);
+    setSelectedFailureModeName(failureModeName);
+    setCauseText(cause.cause);
+    setShowCauseModal(true);
+  }, []);
+
+  const handleUpdateCause = useCallback(async () => {
+    if (!causeText.trim() || !editingCause || !selectedFailureModeId) return;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/causes/${editingCause.id}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          failure_mode_id: selectedFailureModeId,
+          cause: causeText.trim(),
+        }),
+      });
+
+      if (response.ok) {
+        await fetchData();
+        closeModals();
+      }
+    } catch (error) {
+      console.error('Error updating cause:', error);
+    }
+  }, [causeText, editingCause, selectedFailureModeId, fetchData, closeModals]);
+
+  const handleDeleteCause = useCallback(async (causeId) => {
+    if (window.confirm('Are you sure you want to delete this cause?')) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/causes/${causeId}`, {
+          method: 'DELETE',
+        });
+
+        if (response.ok) {
+          await fetchData();
+        }
+      } catch (error) {
+        console.error('Error deleting cause:', error);
+      }
+    }
+  }, [fetchData]);
+
+  const openCauseModal = useCallback((failureModeId, failureModeName) => {
+    setSelectedFailureModeId(failureModeId);
+    setSelectedFailureModeName(failureModeName);
+    setShowCauseModal(true);
+  }, []);
+
+  // Toggle failure mode expansion
+  const toggleFailureModeExpansion = useCallback((failureModeId) => {
+    setExpandedFailureModes(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(failureModeId)) {
+        newSet.delete(failureModeId);
+      } else {
+        newSet.add(failureModeId);
+      }
+      return newSet;
+    });
+  }, []);
+
   if (loading) {
     return <div className="loading">Loading...</div>;
   }
@@ -404,28 +568,73 @@ function App() {
                       {item.failure_modes.map((mode) => (
                         <div 
                           key={mode.id} 
-                          className="failure-mode-card"
-                          title={mode.description || 'No description available'}
+                          className={`failure-mode-card${expandedFailureModes.has(mode.id) ? ' expanded' : ''}`}
+                          onClick={(e) => {
+                            // Only toggle if not clicking on an action button
+                            if (!e.target.closest('.failure-mode-actions, .cause-actions, .add-cause-btn')) {
+                              toggleFailureModeExpansion(mode.id);
+                            }
+                          }}
                         >
                           <div className="failure-mode-content">
                             <div className="failure-mode-name">{mode.failure_mode_name}</div>
+                            <div className="failure-mode-actions">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleEditFailureMode(mode, item.id); }}
+                                className="action-btn edit-btn"
+                              >
+                                ✏
+                              </button>
+                              <button
+                                onClick={(e) => { e.stopPropagation(); handleDeleteFailureMode(mode.id); }}
+                                className="action-btn delete-btn"
+                              >
+                                🗑
+                              </button>
+                            </div>
                           </div>
-                          <div className="failure-mode-actions">
-                            <button
-                              onClick={() => handleEditFailureMode(mode, item.id)}
-                              className="action-btn edit-btn"
-                              title="Edit failure mode"
-                            >
-                              ✏
-                            </button>
-                            <button
-                              onClick={() => handleDeleteFailureMode(mode.id)}
-                              className="action-btn delete-btn"
-                              title="Delete failure mode"
-                            >
-                              🗑
-                            </button>
-                          </div>
+                          
+                          {/* Expanded causes section - below the failure mode content */}
+                          {expandedFailureModes.has(mode.id) && (
+                            <div className="causes-section" onClick={e => e.stopPropagation()}>
+                              <div className="causes-header">
+                                <h4>Causes ({mode.causes?.length || 0})</h4>
+                                <button
+                                  onClick={() => openCauseModal(mode.id, mode.failure_mode_name)}
+                                  className="btn-link add-btn add-cause-btn"
+                                >
+                                  + Add cause
+                                </button>
+                              </div>
+                              <div className="causes-list-simple">
+                                {mode.causes && mode.causes.length > 0 ? (
+                                  mode.causes.map((cause) => (
+                                    <div key={cause.id} className="cause-item-simple">
+                                      <span className="cause-text-simple">{cause.cause}</span>
+                                      <div className="cause-actions-simple">
+                                        <button
+                                          onClick={() => handleEditCause(cause, mode.failure_mode_name)}
+                                          className="action-btn edit-btn"
+                                        >
+                                          ✏
+                                        </button>
+                                        <button
+                                          onClick={() => handleDeleteCause(cause.id)}
+                                          className="action-btn delete-btn"
+                                        >
+                                          🗑
+                                        </button>
+                                      </div>
+                                    </div>
+                                  ))
+                                ) : (
+                                  <div className="no-causes">
+                                    <p>No causes defined yet. Click "Add cause" to get started.</p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
                         </div>
                       ))}
                       <div className="add-failure-mode">
@@ -482,6 +691,14 @@ function App() {
         onFailureModeDescriptionChange={handleFailureModeDescriptionChange} 
         onClose={closeModals} 
         onSave={editingFailureMode ? handleUpdateFailureMode : handleAddFailureMode} 
+      />}
+      {showCauseModal && <CauseModal 
+        editingCause={editingCause} 
+        failureModeName={selectedFailureModeName} 
+        causeText={causeText} 
+        onCauseTextChange={handleCauseTextChange} 
+        onClose={closeModals} 
+        onSave={editingCause ? handleUpdateCause : handleAddCause} 
       />}
     </div>
   );
