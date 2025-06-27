@@ -37,11 +37,11 @@ class ComponentWithFailureModes(BaseModel):
 
 # Database configuration - use environment variables first, fallback to hardcoded
 DB_CONFIG = {
-    'host': os.environ.get('PGHOST', 'localhost'),
+    'host': os.environ.get('PGHOST', 'postgres.railway.internal'),
     'port': int(os.environ.get('PGPORT', 5432)),
     'database': os.environ.get('PGDATABASE', 'railway'),
     'user': os.environ.get('PGUSER', 'postgres'),
-    'password': os.environ.get('PGPASSWORD', '')
+    'password': os.environ.get('PGPASSWORD', 'fLQdsNJubSHoQYLqwioeRJbVPkckdouU')
 }
 
 # Initialize connection pool as None

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import './App.css';
 
-const API_BASE_URL = 'https://components-fm-db-admin-production.up.railway.app/api';
+const API_BASE_URL = 'https://strong-perception-production-2d26.up.railway.app/api';
 
 // Modal components moved outside to prevent recreation
 const ComponentTypeModal = React.memo(({ 
